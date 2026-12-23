@@ -2,7 +2,13 @@
 
 Cette adaptation utilise du code de Dust Racing 2D par Jussi Lind, sous licence GPL v3 ou ultérieure. Les circuits, l’interface, la simulation des courses et le rendu sont propres à cette édition. Les illustrations du menu ont été générées pour ce projet. Le jeu ne charge aucun fichier externe.
 
-## Code de conduite
+## Circuits et records
+
+Les 13 circuits utilisent le même moteur WebAssembly et les mêmes commandes. Le bouton « 13 circuits » ouvre la grille complète. Les identifiants 0 à 2 restent associés à Canyon rouge, Lac Boréal et Port de nuit pour conserver les records locaux. Les neuf nouveaux tracés en GT utilisent les identifiants 3 à 11. Anegada, identifiant 12, se joue en Moke sur le sable.
+
+Le paramètre `?circuit=anegada` présélectionne cette course dans le menu. Le tracé s’inspire de la carte touristique de l’île et de ses routes de sable. Les distances et les virages sont adaptés au jeu. Les dix repères sont définis dans race.js. Le dessin des Moke et des décors de l’île se trouve dans island.js.
+
+## Moteur de conduite
 
 Révision utilisée le 23 décembre 2026
 https://github.com/juzzlin/DustRacing2D/tree/d36b50638685e871c688d421569ccc5384c239a6/src/game

@@ -1,11 +1,29 @@
 // Original circuit art. Painted once at load and sampled by the WebGPU track pipeline.
 import {prop} from './scenery.js'
 import {drawCar} from './vehicles.js'
+import {island,newProp,drawMoke} from './island.js'
 import {colors} from './race.js'
 export function canvas(w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c
 }
 export const W=2800,H=1960;
+// Ground, shoulder, road, barriers, water and roadside objects for each environment.
+const palettes=[
+ ['#c87d47','#d99c67','#555257','#d7362e',null,['rock','cactus','rock']],
+ ['#527e44','#b4aa8b','#4d5357','#d7362e','#209897',['pine','tree','pine','boulder']],
+ ['#29364e','#52647a','#353d55','#208ce1','#142444',['container','palm','boulder']],
+ ['#477547','#a89c88','#474e4c','#e73a2d','#096486',['pine','pine','boulder']],
+ ['#a69337','#d5a678','#49464a','#ee622b',null,['maple','pine','maple','maple']],
+ ['#c3d8e7','#a9bed0','#566674','#2272bf',null,['snowpine','snowpine','boulder']],
+ ['#efdc99','#cca477','#846147','#f46933','#0fc9b9',['parasol','palm','palm']],
+ ['#83a853','#a9a983','#545058','#ea4922','#196f9e',['windmill','tree','boulder']],
+ ['#a7796a','#c3a596','#45425e','#f45c90','#28466b',['container','stall','palm']],
+ ['#99ac56','#cdc38d','#625352','#b42524',null,['vine','vine','tree']],
+ ['#6294ba','#acd6e8','#41546e','#43b7ff','#1b506e',['ice','snowpine','ice']],
+ ['#563739','#846165','#3b3441','#ff441c','#ec5721',['basalt','boulder','basalt']]
+];
+export function terrainColor(t){return t.moke?'#067785':palettes[t.id][0]}
+export function usesLights(t){return [2,10,11].includes(t.id)}
 export function paint(t){
  let seed=1240+t.id;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  let m=canvas(W,H),g=m.getContext('2d',{alpha:false}),id=t.id,w=t.width;
@@ -19,39 +37,50 @@ export function paint(t){
  function glow(x,y,r,c){
    let f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,c);f.addColorStop(1,c.slice(0,7)+'00');fill(f,x-r,y-r,r*2,r*2)
  }
- const soil=['#c87d47','#527e44','#29364e'][id],edge=['#d99c67','#b4aa8b','#52647a'][id];
+ if(t.moke){island(t,g,road,rnd,stroke,fill,local);return m}
+ const [soil,edge,asphalt,kerb,water,types]=palettes[id];
  fill(soil,0,0,W,H);
  for(let i=0;i<700;i++)glow(rnd()*W,rnd()*H,30+rnd()*190,rnd()<.45?'#ffd96d24':'#181b382b');
- if(id){
+ if(water){
   // Interior water and shore
-  g.fillStyle=id===1?'#209897':'#142444';g.fill(road);
+  g.fillStyle=water;g.fill(road);
   g.save();g.clip(road);
   for(let i=0;i<22000;i++)fill(rnd()<.7?'#aefcf522':'#0409532c',rnd()*W,rnd()*H,3+rnd()*26,.4+rnd()*2);
-  g.restore();stroke(road,id==1?'#f8dfb6':'#6e7791',w*2+221);
+  g.restore();stroke(road,id===11?'#ffb02a':id===2?'#6e7791':'#f8dfb6',w*2+221);
   stroke(road,soil,w*2+205)
  }
  for(let i=0;i<18500;i++){
-  let x=rnd()*W,y=rnd()*H;if(id&&g.isPointInPath(road,x,y))continue;
+  let x=rnd()*W,y=rnd()*H;if(water&&g.isPointInPath(road,x,y))continue;
   fill(rnd()<.5?'#35232e3d':'#ffe7a32d',x,y,rnd()*7+1,rnd()*3+1)
  }
- const types=[['rock','cactus','rock'],['pine','tree','pine','boulder'],['container','palm','boulder']][id];
+ const custom=new Set(['parasol','windmill','ice','stall','basalt','maple','snowpine','vine','yacht']);
  const cache={};function put(type,x,y,a=0,size=1){
   let key=type+(rnd()*4|0);let c=cache[key];
-  if(!c){c=cache[key]=canvas(230,160);const p=c.getContext('2d');p.translate(115,80);prop(p,type,rnd)}
+  if(!c){c=cache[key]=canvas(230,160);const p=c.getContext('2d');p.translate(115,80);(custom.has(type)?newProp:prop)(p,type,rnd)}
   local({x,y,a},()=>{g.scale(size,size);g.drawImage(c,-115,-80)})
  }
  for(let i=0;i<(id==2?420:1100);i++){
   const x=rnd()*W,y=rnd()*H,s=.4+rnd()*1.2,d=t.nearest(x,y).dist;
-  if(d<w+80+35*s||Math.abs(x-1370)<490&&y<715||id&&g.isPointInPath(road,x,y))continue;
-  put(types[rnd()*types.length|0],x,y,id===2?rnd()<.5?0:1.57:rnd()*.4-.2,s)
+  if(d<w+80+35*s||Math.abs(x-1370)<490&&y<715||water&&g.isPointInPath(road,x,y))continue;
+  let type=types[rnd()*types.length|0];
+  put(type,x,y,id===2?rnd()<.5?0:1.57:rnd()*.4-.2,s)
+ }
+ if(id===8){
+  for(let x=350;x<W-300;x+=105)for(let y=400;y<H-200;y+=150)
+    if(g.isPointInPath(road,x,y)&&t.nearest(x,y).dist>w+155&&rnd()<.73)put('yacht',x,y,.3+rnd()*.2,1.33);
+ }
+ if(id===9){
+  for(let x=90;x<W;x+=62)for(let y=50;y<H;y+=43)
+   if(t.nearest(x,y).dist>w+108)put('vine',x,y,.1,1)
+
  }
  // Run-off, a double steel barrier, striped kerbs, aggregate and rubber.
  stroke(road,'#080d207a',2*w+136);stroke(road,'#bec1bb',2*w+126);
  stroke(road,'#55606b',2*w+120,[12,2]);stroke(road,edge,2*w+110);
- stroke(road,'#eff0de',2*w+32);stroke(road,id===2?'#208ce1':'#d7362e',2*w+32,[24,24]);
+ stroke(road,'#eff0de',2*w+32);stroke(road,kerb,2*w+32,[24,24]);
  stroke(road,'#18223142',2*w+32,[2,7]);
  stroke(road,'#f9f3dc',2*w+5);
- stroke(road,['#555257','#4d5357','#353d55'][id],2*w);
+ stroke(road,asphalt,2*w);
  for(let i=0;i<80;i++){
   let off=(rnd()-.5)*w*1.98;
   stroke(path(off),rnd()<.55?'#1518290e':'#dddfe608',rnd()*6)
@@ -90,18 +119,18 @@ export function paint(t){
     for(let x of [-22,0,22]){g.beginPath();g.moveTo(x-4,-6);g.lineTo(x+3,0);g.lineTo(x-4,6);g.stroke()}
   })
  }
- if(id===2){
+ if(usesLights(t)){
   fill('#12134049',0,0,W,H);
   for(let s=0;s<t.length;s+=170)for(let side of [-1,1]){
-   let p=t.at(s,side*(w+60));glow(p.x,p.y,132,side===1?'#f803a860':'#00bfff80');glow(p.x,p.y,21,'#c8eeffb0')
+   let p=t.at(s,side*(w+60));glow(p.x,p.y,132,id===11?'#ff4c148a':id===10?'#41ffd078':side===1?'#f803a860':'#00bfff80');glow(p.x,p.y,21,'#c8eeffb0')
   }
  }
  return m
 }
-export function sprites(){
+export function sprites(moke=false){
  let c=canvas(1024,512),p=c.getContext('2d');
  for(let [i,color] of colors.entries())for(let b of [0,1]){
-  const k=i+6*b;p.save();p.translate((k%4)*256+128,Math.floor(k/4)*128+64);p.scale(4,4);drawCar(p,color,[7,9,12,5,22,33][i],!!b);p.restore()
+  const k=i+6*b;p.save();p.translate((k%4)*256+128,Math.floor(k/4)*128+64);p.scale(4,4);(moke?drawMoke:drawCar)(p,color,[7,9,12,5,22,33][i],!!b);p.restore()
  }
  for(let [i,color] of ['#ddd9d1','#dcaa77','#232335','#ffce46'].entries()){
   let x=i*256+128;let g=p.createRadialGradient(x,448,0,x,448,61);g.addColorStop(0,color);g.addColorStop(1,color+'00');p.fillStyle=g;p.fillRect(x-64,384,128,128)

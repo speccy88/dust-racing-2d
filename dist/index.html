@@ -4,7 +4,7 @@
 <meta name="theme-color" content="#0b101d"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Dust Racing 2D — Édition Web</title>
 <link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="apple.png">
-<link rel="preload" as="image" href="canyon.webp"><link rel="stylesheet" href="app.css"></head>
+<link rel="preload" as="image" href="anegada.webp"><link rel="stylesheet" href="app.css"></head>
 <body>
 <div id="viewport"></div>
 <main id="home">
@@ -16,8 +16,12 @@
  <div class="brand"><h1 aria-label="Dust Racing 2D"><span>DUST<i></i></span><span>RACING <b>2D</b></span></h1>
   <button class="primary" id="start"><span data-icon="flag"></span><strong>DÉPART</strong></button></div>
  <div class="select">
-  <div class="selectHead"><h2>Circuit</h2><button id="format"><span data-icon="laps"></span><strong id="lapsText">3 tours</strong><span data-icon="drivers"></span><strong id="carsText">6 pilotes</strong></button></div>
-  <div id="tracks"></div>
+  <div class="selectHead"><div class="trackNav">
+   <button id="browse" aria-label="Choisir parmi les 13 circuits"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="8.5" height="8.5" rx="1.5"/><rect x="13.5" y="2" width="8.5" height="8.5" rx="1.5"/><rect x="2" y="13.5" width="8.5" height="8.5" rx="1.5"/><rect x="13.5" y="13.5" width="8.5" height="8.5" rx="1.5"/></svg>13 circuits</button>
+   <button id="prevTrack" data-icon="left" aria-label="Circuits précédents"></button>
+   <button id="nextTrack" data-icon="right" aria-label="Circuits suivants"></button>
+  </div><button id="format"><span data-icon="laps"></span><strong id="lapsText">3 tours</strong><span data-icon="drivers"></span><strong id="carsText">6 pilotes</strong></button></div>
+  <div id="tracks" aria-label="Circuits"></div>
  </div>
 </main>
 <div id="play" hidden>
@@ -27,7 +31,7 @@
   <button class="icon" id="pause" aria-label="Pause" data-icon="pause"></button>
  </div>
  <canvas id="map" width="360" height="220"></canvas>
- <div id="tag">VOUS</div><div id="speed"><strong>0</strong> km/h</div>
+ <div id="locationName" hidden></div><div id="tag">VOUS</div><div id="speed"><strong>0</strong> km/h</div>
  <div id="turn"><button data-drive="left" aria-label="Virage à gauche" data-icon="left"></button><button data-drive="right" aria-label="Virage à droite" data-icon="right"></button></div>
  <div id="pedals"><button data-drive="brake" aria-label="Frein et marche arrière" data-icon="brake"></button><button data-drive="gas" aria-label="Accélérateur" data-icon="gas"></button></div>
  <div id="count" role="status"></div>

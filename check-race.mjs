@@ -1,19 +1,39 @@
-import {init,step} from './dist/physics.js';
-import {grid,makeTrack,simulate,recover} from './dist/race.js';
+// SPDX-License-Identifier: GPL-3.0-or-later
+import {init} from './dist/physics.js';
+import {tracks,grid,makeTrack,simulate,recover} from './dist/race.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 await init(readFileSync('./dist/physics.wasm'));
-for (const level of [.87,1,1.13]) for(let id=0;id<3;id++){
- const t=makeTrack(id),cars=grid(t),r={time:0,laps:3,level}
- for(let k=0;k<60*160;k++){
-   simulate(t,cars,r,{test:true})
-   for(const c of cars)assert(Number.isFinite(c.s)&&Number.isFinite(c.x))
-   if(cars.every(c=>c.time))break
+assert.equal(tracks.length,13);
+assert.deepEqual(tracks.slice(0,3).map(t=>t.name),['Canyon rouge','Lac Boréal','Port de nuit']);
+assert.ok(tracks[12].moke);
+for (const level of [.87,1,1.13]) for(let id=0;id<tracks.length;id++){
+ const t=makeTrack(id),cars=grid(t),r={time:0,laps:3,level};
+ for(let k=0;k<60*190;k++){
+   simulate(t,cars,r,{test:true});
+   for(const c of cars)assert(Number.isFinite(c.s)&&Number.isFinite(c.x)&&Number.isFinite(c.y));
+   if(cars.every(c=>c.time))break;
  }
- console.log(t.name,level,cars.map(c=>c.time.toFixed(1)).join(' '))
- assert(cars.every(c=>c.time>25 && c.time<160))
- assert.equal(new Set(cars.map(c=>c.rank)).size,6)
- const me=grid(t)[0]; recover(t,me);assert.equal(me.speed,0)
- const solo={time:0,laps:1};me.s=t.length-1;Object.assign(me,t.at(me.s),{vx:130});
- simulate(t,[me],solo,{gas:1,brake:0,steer:0});assert(me.time>0&&me.rank===1)
+ console.log(t.name,level,cars.map(c=>c.time.toFixed(1)).join(' '));
+ assert(cars.every(c=>c.time>25 && c.time<190 && c.lap===3 && Number.isFinite(c.best)));
+ assert.equal(new Set(cars.map(c=>c.rank)).size,6);
+ if(level!==1)continue;
+ const me=grid(t)[0],solo={time:0,laps:1};
+ recover(t,me);assert.equal(me.speed,0);
+ for(let k=0;k<60*75&&!me.time;k++)simulate(t,[me],solo,{test:true});
+ assert(me.time>0&&me.rank===1&&me.lap===1);
+ if(t.moke){
+  assert.equal(t.landmarks.length,10);
+  for(const [i,p] of t.landmarks.entries()){
+   const [x,y]=t.nodes[t.places[i][0]],q=t.at(p.s);
+   assert(Math.hypot(x-q.x,y-q.y)<2);
+  }
+  // Maintain a straight heading on sand to check the Moke's terminal speed.
+  const straight=grid(t)[0],trial={time:0,laps:1};
+  for(let k=0;k<600;k++){
+   Object.assign(straight,t.at(0),{s:0,side:0});
+   simulate(t,[straight],trial,{steer:0,gas:1,brake:0});
+  }
+  assert(straight.speed*.442>97 && straight.speed*.442<103);
+ }
 }

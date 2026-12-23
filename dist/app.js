@@ -21,7 +21,7 @@ const glyphs={
 }
 const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
-const prefs={id:0,sound:true,laps:3,assist:true,auto:false,chase:true,solo:false,times:{},level:1};
+const prefs={id:12,sound:true,laps:3,assist:true,auto:false,chase:true,solo:false,times:{},level:1};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('dust-track-1')))}catch{}
 function save(){try{localStorage.setItem('dust-track-1',JSON.stringify(prefs))}catch{}}
 const clock=v=>Math.floor(v/60)+':'+(Math.floor(v)%60+'').padStart(2,'0')+'.'+(Math.floor(v*100)%100+'').padStart(2,'0')
@@ -30,14 +30,60 @@ let mode='home',view='',t,cars,race,timer,engine,renderer,gpuName='Détection en
 let pointers=new Map(),keys=new Set(),back,toast;
 const note=msg=>{clearTimeout(toast);$('notice').textContent=msg;$('notice').hidden=false;toast=setTimeout(()=>$('notice').hidden=true,3200)}
 function clear(){pointers.clear();keys.clear();visualKeys()}
+// Display order is independent from the IDs used for saved times.
+const order=[12,0,1,2,3,4,5,6,7,8,9,10,11];
+const slug=c=>c.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-');
+const requested=new URL(location.href).searchParams.get('circuit');
+const direct=circuits.find(c=>slug(c)===requested);
+if(direct)prefs.id=direct.id;
+if(!order.includes(prefs.id))prefs.id=12;
+let first=order.indexOf(prefs.id);
+const item=i=>order[((i%order.length)+order.length)%order.length];
+function pick(id,move=true){
+ prefs.id=id;
+ if(move)first=order.indexOf(id);
+ const address=new URL(location.href);address.searchParams.set('circuit',slug(circuits[id]));
+ try{history.replaceState(null,'',address)}catch{}
+ save();menu();ping(480,.075)
+}
+function card(i){
+ const c=circuits[i],path=c.pts.filter((_,j)=>j%3===0).map(p=>Math.round(p.x)+','+Math.round(p.y)).join(' ');
+ const kind=c.moke?'isle':i>=3?'extra':'classic';
+ const sub=c.moke?'Moke · Sable':c.grade;
+ const style='--x:'+(i%3)*50+'%;--y:'+(i<3?i:Math.floor((i-3)/3))*50+'%';
+ return '<button class="track '+kind+'" style="'+style+'" data-track="'+i+'" aria-pressed="'+(i===prefs.id)+'"><svg viewBox="'+(c.moke?'240 70 1970 1330':'150 120 2500 1660')+'" aria-hidden="true"><polygon points="'+path+'" fill="none" stroke="currentColor" stroke-width="86" stroke-linejoin="round"/></svg><div><strong>'+c.name+'</strong><small>'+sub+'</small></div><span class="check">'+icon('check')+'</span></button>'
+}
 function menu(){
+ $('home').classList.toggle('tropical',!!circuits[prefs.id].moke)
  $('sound').innerHTML=icon(prefs.sound?'sound':'mute');$('sound').setAttribute('aria-pressed',prefs.sound)
  $('lapsText').textContent=prefs.laps===1?'1 tour':prefs.laps+' tours';$('carsText').textContent=prefs.solo?'Solo':'6 pilotes';
- $('tracks').innerHTML=circuits.map((c,i)=>{
-  const path=c.pts.filter((_,j)=>j%3===0).map(p=>Math.round(p.x)+','+Math.round(p.y)).join(' ');
-  return '<button class="track" style="--y:'+i*50+'%" aria-pressed="'+(i===prefs.id)+'"><svg viewBox="150 120 2500 1660" aria-hidden="true"><polygon points="'+path+'" fill="none" stroke="currentColor" stroke-width="90" stroke-linejoin="round"/></svg><div><strong>'+c.name+'</strong><small>'+c.grade+'</small></div><span class="check">'+icon('check')+'</span></button>'
- }).join('');
- document.querySelectorAll('.track').forEach((b,i)=>b.onclick=()=>{prefs.id=i;save();menu();ping(480,.075)})
+ $('tracks').innerHTML=[0,1,2].map(k=>card(item(first+k))).join('');
+ $('start').setAttribute('aria-label','Départ · '+circuits[prefs.id].name)
+}
+function catalogue(){
+ dialog('tracks','Choix du circuit','<div id="catalogue">'+order.map(card).join('')+'</div>',hide);
+ $('catalogue').onclick=e=>{
+  const el=e.target.closest('[data-track]');if(!el)return;
+  hide();pick(+el.dataset.track)
+ }
+}
+$('browse').onclick=catalogue;
+function advance(d){first+=d;pick(item(first),false)}
+$('prevTrack').onclick=()=>advance(-3);
+$('nextTrack').onclick=()=>advance(3);
+let startTouch=null,suppressUntil=0;
+$('tracks').onpointerdown=e=>{startTouch=[e.clientX,e.clientY,e.pointerId]};
+window.addEventListener('pointerup',e=>{
+ if(!startTouch||startTouch[2]!==e.pointerId)return;
+ const dx=e.clientX-startTouch[0],dy=e.clientY-startTouch[1];startTouch=null;
+ if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3){
+  suppressUntil=performance.now()+280;advance(dx<0?3:-3)
+ }
+});
+$('tracks').onpointercancel=()=>startTouch=null;
+$('tracks').onclick=e=>{
+ if(performance.now()<suppressUntil)return;
+ const el=e.target.closest('[data-track]');if(el)pick(+el.dataset.track,false)
 }
 menu()
 const ready=Promise.all([init(),createRenderer($('viewport'),n=>gpuName=n)]).then(([,r])=>renderer=r).catch(e=>{console.error(e);return false});
@@ -71,7 +117,7 @@ fs.onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscree
 function screenIcon(){let on=!!(document.fullscreenElement||document.webkitFullscreenElement);fs.innerHTML=icon(on?'exit':'full');fs.setAttribute('aria-label',on?'Quitter le plein écran':'Plein écran')}
 document.addEventListener('fullscreenchange',screenIcon);document.addEventListener('webkitfullscreenchange',screenIcon)
 function dialog(name,title,html,cb){
- view=name;back=cb;$('cover').hidden=false;$('panelTitle').textContent=title;$('content').innerHTML=html;$('panel').scrollTop=0;$('close').onclick=cb;clear()
+ view=name;back=cb;$('panel').classList.toggle('large',name==='tracks');$('cover').hidden=false;$('panelTitle').textContent=title;$('content').innerHTML=html;$('panel').scrollTop=0;$('close').onclick=cb;clear()
 }
 function hide(){view='';$('cover').hidden=true;clear()}
 const action=(id,label,primary=false)=>'<button id="'+id+'" class="'+(primary?'primary':'secondary')+'">'+label+'</button>';
@@ -89,7 +135,7 @@ function settings(){
 $('settings').onclick=$('format').onclick=settings;
 function help(){
  dialog('help','Pilotage',
- '<p>Dirigez la voiture rouge du pouce gauche. Glissez d’un bouton à l’autre pour changer de direction. À droite, la pédale jaune accélère. Maintenez le frein rouge à l’arrêt pour reculer.</p><p>La flèche circulaire replace la voiture sur la piste. Tournez l’iPad en paysage pour mieux voir les virages.</p><p>Au clavier, utilisez les flèches ou WASD. R replace la voiture, P ou Échap met la course en pause.</p><p>Meilleurs tours sur cet appareil</p>'+circuits.map(c=>'<div class="row">'+c.name+'<span>'+(prefs.times[c.id]?clock(prefs.times[c.id]):'—')+'</span></div>').join('')+
+ '<p>Sur Anegada, les six pilotes courent en Moke sur le sable. Sur les douze autres circuits, ils conduisent des GT. Dirigez la voiture rouge du pouce gauche. Glissez d’un bouton à l’autre pour changer de direction. À droite, la pédale jaune accélère. Maintenez le frein rouge à l’arrêt pour reculer.</p><p>La flèche circulaire replace la voiture sur la piste. Tournez l’iPad en paysage pour mieux voir les virages.</p><p>Au clavier, utilisez les flèches ou WASD. R replace la voiture, P ou Échap met la course en pause.</p><p>Meilleurs tours sur cet appareil</p>'+circuits.map(c=>'<div class="row">'+c.name+'<span>'+(prefs.times[c.id]?clock(prefs.times[c.id]):'—')+'</span></div>').join('')+
  '<p>Adaptation Web du code de <a href="https://github.com/juzzlin/DustRacing2D/tree/d36b50638685e871c688d421569ccc5384c239a6" target="_blank" rel="noopener">Dust Racing 2D</a> de Jussi Lind. Boîte de vitesses en C++, calculs de conduite et pilotage adaptés. Circuits et visuels propres à cette édition.</p><p><a href="source.zip" download>Code source</a> · <a href="COPYING.txt" target="_blank">GPL v3 ou ultérieure</a></p>'+action('prev','Retour',true),settings)
  $('prev').onclick=settings
 }
@@ -112,7 +158,7 @@ let pausedMode;
 function pause(){if(mode!=='racing'&&mode!=='count')return;pausedMode=mode;mode='paused';audio();pauseMenu()}
 function resume(){mode=pausedMode;last=performance.now();hide();enable()}
 function pauseMenu(){
- dialog('pause','Pause',action('resume','Reprendre',true)+action('again','Recommencer')+action('prefs','Réglages')+action('leave','Choix du circuit'),resume)
+ dialog('pause','Pause · '+t.name,action('resume','Reprendre',true)+action('again','Recommencer')+action('prefs','Réglages')+action('leave','Choix du circuit'),resume)
  $('resume').onclick=resume;$('again').onclick=start;$('prefs').onclick=settings;$('leave').onclick=home
 }
 $('pause').onclick=pause;
@@ -124,8 +170,8 @@ function finish(){
  if(record){prefs.times[t.id]=me.best;save()}
  let title=prefs.solo?'Arrivée':me.rank===1?'Victoire':me.rank+'ᵉ place';
  dialog('results',title,'<p>'+t.name+' · '+clock(me.time)+'</p><div class="row">'+(record?'Nouveau record du tour':'Meilleur tour')+'<span class="active">'+clock(me.best)+'</span></div>'+
- (prefs.solo?'':[...cars].sort((a,b)=>a.rank-b.rank).map(c=>'<div class="row '+(!c.i?'active':'')+'"><span>'+c.rank+' · '+c.driver+'</span>'+(c.time?clock(c.time):'En piste')+'</div>').join(''))+action('again','Rejouer',true)+action('leave','Choix du circuit'),home)
- $('again').onclick=start;$('leave').onclick=home
+ (prefs.solo?'':[...cars].sort((a,b)=>a.rank-b.rank).map(c=>'<div class="row '+(!c.i?'active':'')+'"><span>'+c.rank+' · '+c.driver+'</span>'+(c.time?clock(c.time):'En piste')+'</div>').join(''))+action('next','Circuit suivant',true)+action('again','Rejouer')+action('leave','Choix du circuit'),home)
+ $('next').onclick=()=>{pick(item(order.indexOf(t.id)+1));start()};$('again').onclick=start;$('leave').onclick=home
 }
 const drives=[...document.querySelectorAll('[data-drive]')],bindings={ArrowUp:'gas',ArrowDown:'brake',ArrowRight:'right',ArrowLeft:'left',KeyW:'gas',KeyS:'brake',KeyA:'left',KeyD:'right',Space:'brake'};
 function read(v){return keys.has(v)||[...pointers.values()].some(p=>p.key===v)}
@@ -147,7 +193,7 @@ for(let b of drives){
 window.addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)view?back():pause();return}
  if(view)return;
- if(mode==='home'){if(e.code==='Enter'&&!e.target.closest('button'))start();return}
+ if(mode==='home'){if(e.code==='ArrowLeft'||e.code==='ArrowRight'){pick(item(order.indexOf(prefs.id)+(e.code==='ArrowRight'?1:-1)));return}if(e.code==='Enter'&&!e.target.closest('button'))start();return}
  if(e.code==='KeyR'&&!e.repeat)rescue();
  if(bindings[e.code]){keys.add(bindings[e.code]);e.preventDefault();visualKeys()}
 })
@@ -157,15 +203,24 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();cl
 document.addEventListener('contextmenu',e=>e.preventDefault());
 function hud(){
  const me=cars[0],num=me.rank;
+ const caption=$('locationName');caption.hidden=!t.moke;
+ if(t.moke){
+  const d=Math.max(0,me.s)%t.length;
+  let name='Setting Point';
+  for(let p of t.landmarks)if(p.s<=d)name=p.name;
+  const place=mode==='count'?'Anegada · Îles Vierges britanniques':name;
+  if(caption.textContent!==place)caption.textContent=place;
+ }
  $('pos').textContent=prefs.solo?'1/1':num+'/6';$('lap').textContent=Math.min(me.lap+1,race.laps)+'/'+race.laps;
  $('time').textContent=clock(race.time);$('speed').firstChild.textContent=(me.gear===-1?'R ':'')+Math.round(Math.abs(me.speed)*.442)
  $('tag').hidden=mode!=='count';
  const count=$('count');count.className='';count.textContent=mode==='count'?Math.min(3,Math.ceil(timer)):race.time<.65?'PARTEZ !':'';
  if(mode==='racing'&&race.time>.7&&me.wrong){count.textContent='Sens inverse';count.className='warn'}
  const g=$('map').getContext('2d');g.clearRect(0,0,360,220);g.lineJoin='round';g.beginPath();
- for(let p of t.pts)g.lineTo(p.x*.14-15,p.y*.14-23);g.closePath();g.lineWidth=9;g.strokeStyle='#e9ecf3ad';g.stroke();
+ const sx=t.moke?.174:.14,ox=t.moke?-32:-15,oy=t.moke?-10:-23;
+ for(let p of t.pts)g.lineTo(p.x*sx+ox,p.y*sx+oy);g.closePath();g.lineWidth=9;g.strokeStyle='#e9ecf3ad';g.stroke();
  for(let c of [...cars].reverse()){
-  g.fillStyle=colors[c.i];g.beginPath();g.arc(c.x*.14-15,c.y*.14-23,c.i?7:11,0,Math.PI*2);g.fill();g.lineWidth=c.i?2:4;g.strokeStyle=c.i?'#0a1824':'white';g.stroke()
+  g.fillStyle=colors[c.i];g.beginPath();g.arc(c.x*sx+ox,c.y*sx+oy,c.i?7:11,0,Math.PI*2);g.fill();g.lineWidth=c.i?2:4;g.strokeStyle=c.i?'#0a1824':'white';g.stroke()
  }
 }
 function loop(now){

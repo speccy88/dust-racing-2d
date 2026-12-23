@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Instanced world-space quads for the circuit, tyre marks, particles and cars.
-import {paint,sprites,W,H} from './artwork.js'
+import {paint,sprites,W,H,terrainColor,usesLights} from './artwork.js'
 import {clamp,wrap} from './race.js'
 const shader=`
 struct View { center:vec2f, resolution:vec2f, cosine:f32, sine:f32, zoom:f32, lead:f32, time:f32, night:f32, speed:f32, pad:f32 }
@@ -70,7 +70,13 @@ export async function createRenderer(layer,report){
  }catch(e){console.info(e);fallback()}
  function load(t){
   if(scene?.id!==t.id){
-   scene={id:t.id,map:paint(t)};atlas??=sprites();
+   const changeCars=!scene||scene.moke!==!!t.moke;
+   const old=scene;scene={id:t.id,moke:!!t.moke,map:paint(t)};
+   if(old){old.map.width=old.map.height=1}
+   if(changeCars){
+    atlas=sprites(!!t.moke);
+    gpuAtlas?.destroy();gpuAtlas=null;
+   }
    if(gpu)try{
     gpuMap?.destroy();gpuMap=texture(scene.map);gpuAtlas??=texture(atlas);
     const sampler=device.createSampler({minFilter:'linear',magFilter:'linear',addressModeU:'mirror-repeat',addressModeV:'mirror-repeat'});
@@ -83,11 +89,11 @@ export async function createRenderer(layer,report){
  function fx(t,cars,dt){
   for(let c of cars){
    const grass=Math.abs(c.side)>t.width,slip=Math.abs(c.slip)>39||c.braking;
-   if(c.speed>78&&(grass||slip)&&dt>0){
+   if(c.speed>(t.moke?36:78)&&(t.moke||grass||slip)&&dt>0){
     for(let i of [-1,1]){
      const x=c.x-16*Math.cos(c.a)-i*8*Math.sin(c.a),y=c.y-16*Math.sin(c.a)+i*8*Math.cos(c.a);
-     if(!grass)marks.push({x,y,a:c.a,ttl:2.5});
-     if(Math.random()<.63)dust.push({x,y,dx:Math.random()*36-18,dy:Math.random()*36-18,ttl:.46,k:grass?13:12})
+     if(!grass&&(!t.moke||slip))marks.push({x,y,a:c.a,ttl:2.5});
+     if(Math.random()<.63)dust.push({x,y,dx:Math.random()*36-18,dy:Math.random()*36-18,ttl:.46,k:grass||t.moke?13:12})
     }
    }
   }
@@ -103,19 +109,19 @@ export async function createRenderer(layer,report){
   if(el.width!==w||el.height!==h){el.width=w;el.height=h}
   let speed=clamp(c.speed/430,0,1),a=chase?-c.a-Math.PI/2:0;
   cam??={a};cam.a+=wrap(a-cam.a)*(1-Math.exp(-dt*10));
-  const co=Math.cos(cam.a),si=Math.sin(cam.a),z=Math.max(h/820,w/1180,Math.min(h/530,w/630))/(1+speed*.15),lead=chase?.265:0;
+  const co=Math.cos(cam.a),si=Math.sin(cam.a),z=(t.moke?1.12:1)*Math.max(h/820,w/1180,Math.min(h/530,w/630))/(1+speed*.15),lead=chase?.265:0;
   let x=c.x+(chase?0:c.vx*.18),y=c.y+(chase?0:c.vy*.18);
   add(W/2,H/2,W+1700,H+1700,0,-1);fx(t,cars,dt);
   for(let car of cars)add(car.x,car.y,64,32,car.a,car.i+(car.braking?6:0),car.ghost?.56:1)
   if(gpu){
-   device.queue.writeBuffer(ubo,0,new Float32Array([x,y,w,h,co,si,z,lead,time,t.id===2&&chase?1:0,speed,0]));
+   device.queue.writeBuffer(ubo,0,new Float32Array([x,y,w,h,co,si,z,lead,time,usesLights(t)&&chase?1:0,speed,0]));
    device.queue.writeBuffer(instances,0,buf,0,n*8);
    const e=device.createCommandEncoder(),pass=e.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[.06,.09,.13,1]}]});
    pass.setPipeline(pipe);pass.setVertexBuffer(0,instances);pass.setBindGroup(0,group);pass.draw(6,n);pass.end();device.queue.submit([e.finish()])
   }else{
-   ctx.fillStyle=['#b67647','#416438','#28354a'][t.id];ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h*(1+lead)/2);ctx.scale(z,z);ctx.rotate(cam.a);ctx.translate(-x,-y);
+   ctx.fillStyle=terrainColor(t);ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h*(1+lead)/2);ctx.scale(z,z);ctx.rotate(cam.a);ctx.translate(-x,-y);
    ctx.drawImage(scene.map,0,0);
-   if(t.id===2&&chase){
+   if(usesLights(t)&&chase){
     ctx.save();ctx.translate(x,y);ctx.rotate(c.a);
     const g=ctx.createRadialGradient(0,0,15,0,0,312);g.addColorStop(0,'#def6ff8c');g.addColorStop(1,'#d9f6ff00');
     ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(12,-12);ctx.lineTo(320,-140);ctx.lineTo(320,140);ctx.lineTo(12,12);ctx.fill();ctx.restore()
