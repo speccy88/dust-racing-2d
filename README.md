@@ -1,0 +1,35 @@
+# Dust Racing 2D — Édition Web
+
+Cette adaptation utilise du code de Dust Racing 2D par Jussi Lind, sous licence GPL v3 ou ultérieure. Les circuits, l’interface, la simulation des courses et le rendu sont propres à cette édition. Les illustrations du menu ont été générées pour ce projet. Le jeu ne charge aucun fichier externe.
+
+## Code de conduite
+
+Révision utilisée le 23 décembre 2026
+https://github.com/juzzlin/DustRacing2D/tree/d36b50638685e871c688d421569ccc5384c239a6/src/game
+
+- gearbox.cpp et gearbox.hpp reprennent la boîte de vitesses. L’état est accessible à l’interface WebAssembly.
+- physics.cpp adapte Car::steer, Car::accelerate, Tire::onStepTime et AI::steerControl. Le calcul simplifié à deux essieux remplace l’intégration de MCWorld. Les unités et les coefficients sont adaptés à la piste Web.
+- race.js gère les trajectoires, les chocs, le classement et la progression sur la ligne médiane. La simulation avance par pas de 1/60 s.
+- render.js contient les shaders WGSL et le rendu Canvas 2D de repli. Les éléments graphiques sont dessinés dans artwork.js, vehicles.js et scenery.js.
+
+## Exécution et compilation
+
+Servir le dossier dist par HTTP local ou HTTPS. Par exemple, depuis le dossier du projet, exécuter la commande suivante puis ouvrir http://localhost:8000/
+
+    python3 -m http.server 8000 --directory dist
+
+La version compilée de physics.wasm est incluse. Pour la reconstruire avec Zig 0.14.1, depuis le dossier du projet, exécuter les commandes suivantes.
+
+    python3 -m pip install --target dist/build ziglang==0.14.1
+    sh dist/build.sh
+
+Le dossier temporaire dist/build doit rester hors de la publication. Avec Zig 0.14.1 installé dans le PATH, seule la seconde commande est nécessaire. Utiliser Node.js 22.12 ou plus récent pour les tests.
+
+    node checks.mjs
+    node check-race.mjs
+
+## Commandes et licences
+
+En paysage, la direction se trouve à gauche et les pédales à droite. Les flèches ou WASD conviennent au clavier. Maintenir le frein à l’arrêt engage la marche arrière. La touche R replace le véhicule. La touche P met le jeu en pause.
+
+Consulter dist/COPYING.txt pour la licence du jeu et les fichiers de licence OFL pour Anton et Barlow Condensed. Les paramètres et les meilleurs temps sont conservés dans le navigateur de l’appareil.

@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { init, aiSteer, step } from './dist/physics.js';
+await init(readFileSync(new URL('./dist/physics.wasm', import.meta.url)));
+const fresh = () => ({x:0, y:0, vx:0, vy:0, a:0});
+function run(c, n, steer, gas, brake, turf = false) {
+    for (let i = 0; i < n; i++) step(c, steer, gas, brake, turf);
+    return c;
+}
+const driven = run(fresh(), 126, 0, 1, 0);
+assert.ok(Math.abs(driven.speed-300) < 4);
+run(driven, 600, 0, 1, 0);
+assert.ok(Math.abs(driven.speed-430) < 1);
+const dirt = run(fresh(), 600, 0, 1, 0, true);
+assert.ok(dirt.speed < 155 && dirt.speed > 140);
+const left = run(fresh(), 420, -1, 1, 0);
+const right = run(fresh(), 420, 1, 1, 0);
+assert.ok(Math.abs(left.x-right.x) < 1e-4);
+assert.ok(Math.abs(left.y+right.y) < 1e-4);
+assert.ok(left.a < 0 && left.a === -right.a);
+const a = right.a;
+run(right, 1, 1, 1, 0);
+const radius = Math.hypot(right.vx,right.vy) / (60*(right.a-a));
+assert.ok(Math.abs(radius-80)<1);
+const rev = run(fresh(), 31, 0, 0, 1);
+assert.equal(rev.gear,0);
+run(rev,1,0,0,1);
+assert.equal(rev.gear,-1);
+run(rev,800,0,0,1);
+assert.ok(rev.speed < -54 && rev.speed > -59);
+run(rev,100,0,1,0);
+assert.ok(rev.speed > 120);
+assert.equal(aiSteer(fresh(),Math.PI*2),0);
+assert.equal(aiSteer(fresh(),Math.PI/2),1);
+assert.equal(aiSteer(fresh(),-Math.PI/2),-1);
+console.log('Driving module checks passed.');

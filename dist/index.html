@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr-CA"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b101d"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Dust Racing 2D — Édition Web</title>
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="apple.png">
+<link rel="preload" as="image" href="canyon.webp"><link rel="stylesheet" href="app.css"></head>
+<body>
+<div id="viewport"></div>
+<main id="home">
+ <div class="toolbar">
+  <button class="icon" id="sound" aria-label="Son" data-icon="sound"></button>
+  <button class="icon" id="settings" aria-label="Réglages" data-icon="settings"></button>
+  <button class="icon" id="fullscreen" aria-label="Plein écran" data-icon="full"></button>
+ </div>
+ <div class="brand"><h1 aria-label="Dust Racing 2D"><span>DUST<i></i></span><span>RACING <b>2D</b></span></h1>
+  <button class="primary" id="start"><span data-icon="flag"></span><strong>DÉPART</strong></button></div>
+ <div class="select">
+  <div class="selectHead"><h2>Circuit</h2><button id="format"><span data-icon="laps"></span><strong id="lapsText">3 tours</strong><span data-icon="drivers"></span><strong id="carsText">6 pilotes</strong></button></div>
+  <div id="tracks"></div>
+ </div>
+</main>
+<div id="play" hidden>
+ <div id="stats"><div><small>POSITION</small><b id="pos"></b></div><div><small>TOUR</small><b id="lap"></b></div><div><small>TEMPS</small><b id="time"></b></div></div>
+ <div class="toolbar">
+  <button class="icon" id="rescue" aria-label="Replacer sur la piste" data-icon="recover"></button>
+  <button class="icon" id="pause" aria-label="Pause" data-icon="pause"></button>
+ </div>
+ <canvas id="map" width="360" height="220"></canvas>
+ <div id="tag">VOUS</div><div id="speed"><strong>0</strong> km/h</div>
+ <div id="turn"><button data-drive="left" aria-label="Virage à gauche" data-icon="left"></button><button data-drive="right" aria-label="Virage à droite" data-icon="right"></button></div>
+ <div id="pedals"><button data-drive="brake" aria-label="Frein et marche arrière" data-icon="brake"></button><button data-drive="gas" aria-label="Accélérateur" data-icon="gas"></button></div>
+ <div id="count" role="status"></div>
+</div>
+<div id="cover" hidden><div id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+<button class="icon" id="close" data-icon="close" aria-label="Fermer"></button>
+<h2 id="panelTitle"></h2><div id="content"></div>
+</div></div>
+<div id="notice" hidden role="status"></div>
+<script type="module" src="app.js"></script></body></html>
