@@ -1,7 +1,7 @@
 // Original circuit art. Painted once at load and sampled by the WebGPU track pipeline.
 import {prop} from './scenery.js'
 import {drawCar} from './vehicles.js'
-import {island,newProp,drawMoke} from './island.js'
+import {island,newProp,drawMoke,drawSignTiles} from './island.js'
 import {colors} from './race.js'
 export function canvas(w,h){
  const c=document.createElement('canvas');c.width=w;c.height=h;return c
@@ -127,13 +127,15 @@ export function paint(t){
  }
  return m
 }
-export function sprites(moke=false){
- let c=canvas(1024,512),p=c.getContext('2d');
+export function sprites(moke=false,images=[]){
+ const density=moke&&window.devicePixelRatio>1?2:1;
+ let c=canvas(1024*density,512*density),p=c.getContext('2d');p.scale(density,density);
  for(let [i,color] of colors.entries())for(let b of [0,1]){
   const k=i+6*b;p.save();p.translate((k%4)*256+128,Math.floor(k/4)*128+64);p.scale(4,4);(moke?drawMoke:drawCar)(p,color,[7,9,12,5,22,33][i],!!b);p.restore()
  }
  for(let [i,color] of ['#ddd9d1','#dcaa77','#232335','#ffce46'].entries()){
   let x=i*256+128;let g=p.createRadialGradient(x,448,0,x,448,61);g.addColorStop(0,color);g.addColorStop(1,color+'00');p.fillStyle=g;p.fillRect(x-64,384,128,128)
  }
+ if(moke)drawSignTiles(p,images);
  return c
 }

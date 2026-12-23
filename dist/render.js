@@ -2,6 +2,7 @@
 // Instanced world-space quads for the circuit, tyre marks, particles and cars.
 import {paint,sprites,W,H,terrainColor,usesLights} from './artwork.js'
 import {clamp,wrap} from './race.js'
+import {signSites} from './island.js'
 const shader=`
 struct View { center:vec2f, resolution:vec2f, cosine:f32, sine:f32, zoom:f32, lead:f32, time:f32, night:f32, speed:f32, pad:f32 }
 @group(0) @binding(0) var<uniform> v:View;
@@ -68,13 +69,13 @@ export async function createRenderer(layer,report){
   ubo=buffer(48,GPUBufferUsage.UNIFORM);instances=buffer(buf.byteLength,GPUBufferUsage.VERTEX);
   if(!lost&&!soft){gpu=document.createElement('canvas');layer.replaceChildren(gpu);ctx=gpu.getContext('webgpu');ctx.configure({device,format,alphaMode:'opaque'});report('WebGPU')}
  }catch(e){console.info(e);fallback()}
- function load(t){
+ function load(t,images){
   if(scene?.id!==t.id){
    const changeCars=!scene||scene.moke!==!!t.moke;
-   const old=scene;scene={id:t.id,moke:!!t.moke,map:paint(t)};
+   const old=scene;scene={id:t.id,moke:!!t.moke,map:paint(t),signs:signSites(t)};
    if(old){old.map.width=old.map.height=1}
    if(changeCars){
-    atlas=sprites(!!t.moke);
+    atlas=sprites(!!t.moke,images);
     gpuAtlas?.destroy();gpuAtlas=null;
    }
    if(gpu)try{
@@ -111,7 +112,10 @@ export async function createRenderer(layer,report){
   cam??={a};cam.a+=wrap(a-cam.a)*(1-Math.exp(-dt*10));
   const co=Math.cos(cam.a),si=Math.sin(cam.a),z=(t.moke?1.12:1)*Math.max(h/820,w/1180,Math.min(h/530,w/630))/(1+speed*.15),lead=chase?.265:0;
   let x=c.x+(chase?0:c.vx*.18),y=c.y+(chase?0:c.vy*.18);
-  add(W/2,H/2,W+1700,H+1700,0,-1);fx(t,cars,dt);
+  add(W/2,H/2,W+1700,H+1700,0,-1);
+  // Camera-facing landmarks remain upright during turns in either view.
+  for(const p of scene.signs)add(p.x,p.y,p.width,p.width/3,-cam.a,p.slot);
+  fx(t,cars,dt);
   for(let car of cars)add(car.x,car.y,64,32,car.a,car.i+(car.braking?6:0),car.ghost?.56:1)
   if(gpu){
    device.queue.writeBuffer(ubo,0,new Float32Array([x,y,w,h,co,si,z,lead,time,usesLights(t)&&chase?1:0,speed,0]));
@@ -126,9 +130,10 @@ export async function createRenderer(layer,report){
     const g=ctx.createRadialGradient(0,0,15,0,0,312);g.addColorStop(0,'#def6ff8c');g.addColorStop(1,'#d9f6ff00');
     ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(12,-12);ctx.lineTo(320,-140);ctx.lineTo(320,140);ctx.lineTo(12,12);ctx.fill();ctx.restore()
    }
+   const tw=atlas.width/4,th=atlas.height/4;
    for(let i=8;i<n*8;i+=8){
     let k=buf[i+5];ctx.save();ctx.translate(buf[i],buf[i+1]);ctx.rotate(buf[i+4]);ctx.globalAlpha=clamp(buf[i+6],0,1);
-    ctx.drawImage(atlas,k%4*256,Math.floor(k/4)*128,256,128,-buf[i+2]/2,-buf[i+3]/2,buf[i+2],buf[i+3]);ctx.restore()
+    ctx.drawImage(atlas,k%4*tw,Math.floor(k/4)*th,tw,th,-buf[i+2]/2,-buf[i+3]/2,buf[i+2],buf[i+3]);ctx.restore()
    }
    ctx.restore()
   }

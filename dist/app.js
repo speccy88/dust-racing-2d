@@ -2,6 +2,7 @@
 import {init} from './physics.js'
 import {tracks,makeTrack,grid,simulate,colors,recover} from './race.js'
 import {createRenderer} from './render.js'
+import {signs,loadSigns} from './island.js'
 const $=id=>document.getElementById(id)
 const glyphs={
  flag:'<path fill="currentColor" stroke="none" d="M2 2h2v20H2zM5 2h18v13H5z"/><path stroke="none" fill="#ffcd33" d="M5 2h4.5v4H5zM14 2h4.5v4H14zM9.5 6H14v4.5H9.5zM18.5 6H23v4.5h-4.5zM5 10.5h4.5V15H5zM14 10.5h4.5V15H14z"/>',
@@ -55,6 +56,7 @@ function card(i){
 }
 function menu(){
  $('home').classList.toggle('tropical',!!circuits[prefs.id].moke)
+ if(circuits[prefs.id].moke)loadSigns()
  $('sound').innerHTML=icon(prefs.sound?'sound':'mute');$('sound').setAttribute('aria-pressed',prefs.sound)
  $('lapsText').textContent=prefs.laps===1?'1 tour':prefs.laps+' tours';$('carsText').textContent=prefs.solo?'Solo':'6 pilotes';
  $('tracks').innerHTML=[0,1,2].map(k=>card(item(first+k))).join('');
@@ -117,6 +119,7 @@ fs.onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscree
 function screenIcon(){let on=!!(document.fullscreenElement||document.webkitFullscreenElement);fs.innerHTML=icon(on?'exit':'full');fs.setAttribute('aria-label',on?'Quitter le plein écran':'Plein écran')}
 document.addEventListener('fullscreenchange',screenIcon);document.addEventListener('webkitfullscreenchange',screenIcon)
 function dialog(name,title,html,cb){
+ $('panel').classList.toggle('signView',name==='sign')
  view=name;back=cb;$('panel').classList.toggle('large',name==='tracks');$('cover').hidden=false;$('panelTitle').textContent=title;$('content').innerHTML=html;$('panel').scrollTop=0;$('close').onclick=cb;clear()
 }
 function hide(){view='';$('cover').hidden=true;clear()}
@@ -146,9 +149,10 @@ async function start(){
  try{
   const r=await ready;if(!r)throw Error('Module indisponible');
   await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));
-  t=circuits[prefs.id];cars=grid(t);if(prefs.solo)cars=[cars[0]];
+  const circuit=circuits[prefs.id],images=circuit.moke?await loadSigns():[];
+  t=circuit;cars=grid(t);if(prefs.solo)cars=[cars[0]];
   race={time:0,laps:prefs.laps,level:prefs.level};timer=3.08;acc=0;
-  renderer.load(t);hide();$('home').hidden=true;$('play').hidden=false;$('viewport').hidden=false;
+  renderer.load(t,images);hide();$('home').hidden=true;$('play').hidden=false;$('viewport').hidden=false;
   mode='count';last=performance.now();hud();renderer.draw(t,cars,0,0,prefs.chase);$('tag').style.top=prefs.chase?'51%':'37%';
  }catch(e){home();console.error(e);note('Chargement impossible. Rechargez le jeu pour réessayer.')}
  finally{loading=false;$('start').querySelector('strong').textContent='DÉPART'}
@@ -157,8 +161,18 @@ $('start').onclick=start
 let pausedMode;
 function pause(){if(mode!=='racing'&&mode!=='count')return;pausedMode=mode;mode='paused';audio();pauseMenu()}
 function resume(){mode=pausedMode;last=performance.now();hide();enable()}
+function signPreview(index){
+ const {name,file}=signs[index];
+ const restore=()=>{pauseMenu();$('sign'+index).focus({preventScroll:true})};
+ dialog('sign',name,'<div class="signArt"><img src="'+file+'" alt="'+name+'"></div>',restore)
+ $('close').focus({preventScroll:true})
+}
 function pauseMenu(){
- dialog('pause','Pause · '+t.name,action('resume','Reprendre',true)+action('again','Recommencer')+action('prefs','Réglages')+action('leave','Choix du circuit'),resume)
+ const gallery=t.moke?'<div class="signStrip">'+signs.map(({name,file},i)=>
+  '<button class="signArt" id="sign'+i+'" aria-label="Agrandir le panneau '+name+'"><img src="'+file+'" alt=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button>'
+ ).join('')+'</div>':'';
+ dialog('pause','Pause · '+t.name,gallery+action('resume','Reprendre',true)+action('again','Recommencer')+action('prefs','Réglages')+action('leave','Choix du circuit'),resume)
+ if(t.moke)signs.forEach((_,i)=>$('sign'+i).onclick=()=>signPreview(i))
  $('resume').onclick=resume;$('again').onclick=start;$('prefs').onclick=settings;$('leave').onclick=home
 }
 $('pause').onclick=pause;

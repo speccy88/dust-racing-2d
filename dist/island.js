@@ -2,6 +2,41 @@
 // British Virgin Islands. Decorative geometry follows the supplied map, with room for gameplay.
 import {prop} from './scenery.js'
 const project=([x,y])=>[60+(x-100)*2.01,300+(y-200)*2.76]
+// On sand only slot 13 is used for dust. Slots 12 and 15 hold scenery.
+export const signs=[
+ {name:'Anegada',file:'anegada-letters.webp',slot:12,width:142},
+ {name:'Cow Wreck Beach',file:'cow-wreck-beach.webp',slot:15,width:134}
+]
+export function signSites(t){
+ if(!t.moke)return [];
+ const bay=t.landmarks.find(p=>p.name==='Cow Wreck Bay');
+ return [t.at(-145,160),t.at(bay.s+36,-157)].map((point,i)=>({...point,...signs[i]}))
+}
+let pending;
+export function loadSigns(){
+ return pending??=Promise.all(signs.map(({file})=>new Promise(resolve=>{
+  const img=new Image();
+  img.onload=()=>resolve(img);
+  img.onerror=()=>resolve(null);
+  img.src=file
+ })))
+}
+export function drawSignTiles(g,images){
+ signs.forEach(({slot},index)=>{
+  const img=images[index];
+  // Occupy a full tile with a transparent gutter. Projection restores 3:1.
+  g.save();g.translate(slot%4*256,Math.floor(slot/4)*128);
+  g.clearRect(0,0,256,128);
+  if(img){
+   g.imageSmoothingQuality='high';
+   g.fillStyle='rgba(66,38,13,.34)';
+   g.beginPath();g.ellipse(130,113,119,10,0,0,Math.PI*2);g.fill();
+   g.shadowColor='rgba(39,27,22,.55)';g.shadowBlur=4;g.shadowOffsetX=2;g.shadowOffsetY=4;
+   g.drawImage(img,4,2,248,120)
+  }
+  g.restore()
+ })
+}
 export function island(t,g,road,rnd,stroke,fill,local){
  const W=2800,H=1960,w=t.width;
  function shape(nodes,c,outline,sz=0){
@@ -77,12 +112,34 @@ export function island(t,g,road,rnd,stroke,fill,local){
   let side=rnd()>.5?1:-1,p=t.at(s,(w+61+rnd()*30)*side);
   if(rnd()<.09)local(p,()=>prop(g,'palm',rnd));else scrub(p.x,p.y,6+rnd()*12)
  }
- // A sand lane throughout, with occasional patches of compacted gravel.
  for(let s=15;s<t.length;s+=26){
   for(let dir of [-1,1]){
     const p=t.at(s,dir*(w+38+rnd()*12));scrub(p.x,p.y,8+rnd()*14)
   }
  }
+ // Clear a sandy verge under each sign before drawing the road. Use a
+ // separate seed to leave the surface and other island decorations intact.
+ for(const {x,y,a,width} of signSites(t)){
+  local({x,y,a},()=>{
+   let seed=344;
+   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   const r=width*.55;
+   blob(0,0,r+6,'#7d773a99',r+5);blob(0,0,r,'#d7bc80');
+   for(let j=0;j<28;j++){
+    const angle=j*Math.PI/14,px=Math.cos(angle)*r,py=Math.sin(angle)*r;
+    blob(px*.82,py*.82,12+random()*9,'#f4deaa')
+   }
+   blob(0,0,r*.89,'#f4deaa');
+   for(let j=0;j<180;j++){
+    const angle=random()*Math.PI*2,d=Math.sqrt(random())*r*.94;
+    blob(Math.cos(angle)*d,Math.sin(angle)*d,random()*1.8+.2,j%2?'#b3875152':'#fff8dcaa',.75)
+   }
+   for(const side of [-1,1])local({x:side*(r+5),y:-8,a:side*.7},()=>{
+    g.scale(.72,.72);newProp(g,'palm',random)
+   })
+  })
+ }
+ // A sand lane throughout, with occasional patches of compacted gravel.
  stroke(road,'#bbae77',2*w+84);stroke(road,'#d5bf8b',2*w+74);stroke(road,'#ead3a2',2*w+42);stroke(road,'#f1dfba',2*w);
  for(let i=0;i<9500;i++){
   let d=(rnd()-.5)*2*(w+39),p=t.at(rnd()*t.length,d);

@@ -8,6 +8,12 @@ Les 13 circuits utilisent le même moteur WebAssembly et les mêmes commandes. L
 
 Le paramètre `?circuit=anegada` présélectionne cette course dans le menu. Le tracé s’inspire de la carte touristique de l’île et de ses routes de sable. Les distances et les virages sont adaptés au jeu. Les dix repères sont définis dans race.js. Le dessin des Moke et des décors de l’île se trouve dans island.js.
 
+### Panneaux d’Anegada
+
+Les lettres peintes d’Anegada se trouvent près de la grille de départ et l’enseigne de Cow Wreck Beach au nord-ouest du circuit. Dans le menu Pause, toucher une vignette pour agrandir le panneau. Le chronomètre reste arrêté jusqu’à la reprise de la course.
+
+Les deux illustrations ont été recréées avec Image Gen puis encodées en WebP transparent. Le jeu les charge à la sélection d’Anegada. Le fichier island.js fixe les coordonnées des panneaux et les place dans les cases 12 et 15 de la texture des Moke. Le rendu WebGPU et le rendu Canvas 2D compensent la rotation de la caméra pour garder les deux enseignes lisibles.
+
 ## Moteur de conduite
 
 Révision utilisée le 23 décembre 2026

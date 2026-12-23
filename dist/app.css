@@ -164,3 +164,23 @@ a,.active{color:var(--sun)}
  #start{bottom:4%}
  .track.extra:before{background-size:305% 450%}
 }
+/* Anegada landmarks can be inspected at rest without losing a lap. */
+.signStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 15px}
+.signArt{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 45% 40%,#227284,#124258 70%,#0e324a);border:1px solid #ffffff36;border-radius:10px;overflow:hidden}
+button.signArt{aspect-ratio:2/1;cursor:zoom-in;min-height:55px}
+button.signArt:focus-visible,button.signArt:hover{border-color:var(--sun)}
+.signArt img{display:block;width:94%;filter:drop-shadow(1px 4px 4px #04122366)}
+.signArt svg{position:absolute;right:0;bottom:0;width:24px;height:24px;padding:4px;border-radius:8px 0 0;background:#071423b8}
+#panel.signView{width:min(94vw,1250px);padding:clamp(16px,3vh,32px)}
+#panel.signView .signArt{padding:clamp(14px,5vh,54px) 0}
+#panel.signView img{max-height:52dvh;object-fit:contain}
+#panel.signView h2{font-size:clamp(24px,4.8vh,36px)}
+@media(max-height:550px) and (orientation:landscape){
+ #panel:has(.signStrip){width:min(92vw,710px);padding:14px 20px}
+ #panel:has(.signStrip) h2{margin-bottom:9px;font-size:26px}
+ #panel:has(.signStrip) #content{display:grid;grid-template-columns:44% 1fr;align-items:center;gap:8px 18px}
+ #panel .signStrip{grid-column:1;grid-row:1/5;display:flex;flex-direction:column;margin:0}
+ #panel .signStrip button{height:clamp(74px,24vh,118px);width:100%;aspect-ratio:auto}
+ #panel .signStrip img{max-height:22vh;object-fit:contain}
+ #panel .signStrip ~ button{grid-column:2;margin:0;min-height:42px;font-size:18px}
+}

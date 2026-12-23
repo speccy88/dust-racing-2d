@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {init} from './dist/physics.js';
 import {tracks,grid,makeTrack,simulate,recover} from './dist/race.js';
+import {signSites} from './dist/island.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 await init(readFileSync('./dist/physics.wasm'));
 assert.equal(tracks.length,13);
 assert.deepEqual(tracks.slice(0,3).map(t=>t.name),['Canyon rouge','Lac Boréal','Port de nuit']);
 assert.ok(tracks[12].moke);
+for(let id=0;id<12;id++)assert.deepEqual(signSites(makeTrack(id)),[]);
+const island=makeTrack(12),landmarkArt=signSites(island);
+assert.deepEqual(landmarkArt.map(s=>s.name),['Anegada','Cow Wreck Beach']);
+assert.deepEqual(landmarkArt.map(s=>s.slot),[12,15]);
+for(const {file,x,y,width} of landmarkArt){
+ const data=readFileSync(new URL('./dist/'+file,import.meta.url));
+ assert.equal(data.toString('ascii',8,12),'WEBP');
+ // Allow all camera angles and half a centreline sample of uncertainty.
+ assert(island.nearest(x,y).dist-Math.hypot(width/2,width/6)-island.ds/2>island.width)
+}
 for (const level of [.87,1,1.13]) for(let id=0;id<tracks.length;id++){
  const t=makeTrack(id),cars=grid(t),r={time:0,laps:3,level};
  for(let k=0;k<60*190;k++){
